@@ -1,0 +1,10 @@
+server:
+  port: 8085
+spring:
+  datasource:
+    url: jdbc:h2:file:${LAB_DATA_DIR:./data}/shipping
+    username: sa
+    password: ''
+  sql:
+    init:
+      mode: always

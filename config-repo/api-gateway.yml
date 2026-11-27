@@ -1,0 +1,29 @@
+server:
+  port: 8080
+eureka:
+  client:
+    register-with-eureka: false
+spring:
+  cloud:
+    gateway:
+      server:
+        webflux:
+          httpclient:
+            connect-timeout: 1000
+            response-timeout: 10s
+          routes:
+            - id: orders
+              uri: lb://order-service
+              predicates:
+                - Path=/orders/{id}
+                - Method=GET,PUT
+            - id: catalog
+              uri: lb://catalog-service
+              predicates:
+                - Path=/products/{sku}
+                - Method=GET
+            - id: stock
+              uri: lb://inventory-service
+              predicates:
+                - Path=/stock/{sku}
+                - Method=GET

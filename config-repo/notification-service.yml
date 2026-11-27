@@ -1,0 +1,10 @@
+server:
+  port: 8086
+spring:
+  datasource:
+    url: jdbc:h2:file:${LAB_DATA_DIR:./data}/notification
+    username: sa
+    password: ''
+  sql:
+    init:
+      mode: always

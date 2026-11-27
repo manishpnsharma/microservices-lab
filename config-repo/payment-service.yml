@@ -1,0 +1,12 @@
+server:
+  port: 8084
+spring:
+  datasource:
+    url: jdbc:h2:file:${LAB_DATA_DIR:./data}/payment
+    username: sa
+    password: ''
+  sql:
+    init:
+      mode: always
+payment:
+  decline-sku: BOOK-DECLINE

@@ -1,0 +1,7 @@
+INSERT INTO stock (sku, available)
+SELECT 'BOOK-101', 10
+WHERE NOT EXISTS (SELECT 1 FROM stock WHERE sku = 'BOOK-101');
+
+INSERT INTO stock (sku, available)
+SELECT 'BOOK-DECLINE', 10
+WHERE NOT EXISTS (SELECT 1 FROM stock WHERE sku = 'BOOK-DECLINE');

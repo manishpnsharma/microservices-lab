@@ -1,0 +1,13 @@
+CREATE TABLE IF NOT EXISTS stock (
+    sku VARCHAR(32) PRIMARY KEY,
+    available INTEGER NOT NULL CHECK (available >= 0)
+);
+
+CREATE TABLE IF NOT EXISTS reservations (
+    order_id UUID PRIMARY KEY,
+    sku VARCHAR(32) NOT NULL,
+    quantity INTEGER NOT NULL CHECK (quantity > 0),
+    outcome VARCHAR(20) CHECK (outcome IN ('RESERVED', 'UNAVAILABLE'))
+);
+
+ALTER TABLE reservations ADD COLUMN IF NOT EXISTS released BOOLEAN DEFAULT FALSE NOT NULL;

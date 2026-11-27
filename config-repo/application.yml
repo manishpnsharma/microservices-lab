@@ -1,0 +1,64 @@
+server:
+  address: ${BIND_ADDRESS:127.0.0.1}
+  shutdown: graceful
+  tomcat:
+    threads:
+      max: 30
+spring:
+  cloud:
+    loadbalancer:
+      cache:
+        enabled: false
+      retry:
+        enabled: false
+  jackson:
+    deserialization:
+      accept-float-as-int: false
+    mapper:
+      allow-coercion-of-scalars: false
+  reactor:
+    context-propagation: auto
+  mvc:
+    problemdetails:
+      enabled: true
+eureka:
+  client:
+    service-url:
+      defaultZone: ${EUREKA_URL:http://127.0.0.1:8761/eureka/}
+    healthcheck:
+      enabled: true
+    registry-fetch-interval-seconds: 3
+    instance-info-replication-interval-seconds: 3
+  instance:
+    hostname: 127.0.0.1
+    prefer-ip-address: ${PREFER_EUREKA_IP:false}
+    lease-renewal-interval-in-seconds: 3
+    lease-expiration-duration-in-seconds: 9
+    instance-id: ${spring.application.name}:${server.port}:${HOSTNAME:local}
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics,prometheus
+  endpoint:
+    health:
+      probes:
+        enabled: true
+  tracing:
+    sampling:
+      probability: 1.0
+  otlp:
+    tracing:
+      export:
+        enabled: ${TRACE_EXPORT_ENABLED:false}
+      endpoint: ${OTLP_TRACING_ENDPOINT:http://127.0.0.1:4318/v1/traces}
+logging:
+  structured:
+    format:
+      console: logstash
+      file: logstash
+    json:
+      add:
+        service: ${spring.application.name}
+  file:
+    name: ${LAB_LOG_DIR:./logs}/${spring.application.name}-${server.port}.log

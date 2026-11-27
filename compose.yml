@@ -1,0 +1,135 @@
+name: microservices-lab
+
+x-java: &java
+  image: microservices-lab:local
+  pull_policy: never
+
+x-app: &app
+  <<: *java
+  environment:
+    BIND_ADDRESS: 0.0.0.0
+    CONFIG_SERVER_URL: http://config-server:8888
+    EUREKA_URL: http://discovery-server:8761/eureka/
+    LAB_DATA_DIR: /data
+    LAB_LOG_DIR: /logs
+    PREFER_EUREKA_IP: "true"
+    TRACE_EXPORT_ENABLED: ${TRACE_EXPORT_ENABLED:-false}
+    OTLP_TRACING_ENDPOINT: http://jaeger:4318/v1/traces
+  depends_on:
+    config-server:
+      condition: service_healthy
+    discovery-server:
+      condition: service_healthy
+  volumes:
+    - databases:/data
+    - service-logs:/logs
+
+x-health: &health
+  interval: 3s
+  timeout: 2s
+  retries: 35
+
+services:
+  config-server:
+    <<: *java
+    command: ["/app/config-server.jar"]
+    environment:
+      BIND_ADDRESS: 0.0.0.0
+    healthcheck:
+      <<: *health
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8888/actuator/health"]
+    ports:
+      - "127.0.0.1:8888:8888"
+    volumes:
+      - ./config-repo:/app/config-repo:ro
+
+  discovery-server:
+    <<: *java
+    command: ["/app/discovery-server.jar"]
+    environment:
+      BIND_ADDRESS: 0.0.0.0
+      DISCOVERY_HOSTNAME: discovery-server
+    healthcheck:
+      <<: *health
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8761/actuator/health"]
+    ports:
+      - "127.0.0.1:8761:8761"
+
+  api-gateway:
+    <<: *app
+    command: ["/app/api-gateway.jar"]
+    ports:
+      - "127.0.0.1:8080:8080"
+
+  catalog-service:
+    <<: *app
+    command: ["/app/catalog-service.jar"]
+
+  inventory-service:
+    <<: *app
+    command: ["/app/inventory-service.jar"]
+
+  order-service:
+    <<: *app
+    command: ["/app/order-service.jar"]
+
+  payment-service:
+    <<: *app
+    command: ["/app/payment-service.jar"]
+
+  shipping-service:
+    <<: *app
+    command: ["/app/shipping-service.jar"]
+
+  notification-service:
+    <<: *app
+    command: ["/app/notification-service.jar"]
+
+  prometheus:
+    image: prom/prometheus:v3.5.0
+    profiles: [observability]
+    volumes:
+      - ./observability/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+    ports:
+      - "127.0.0.1:9090:9090"
+
+  jaeger:
+    image: jaegertracing/all-in-one:1.76.0
+    profiles: [observability]
+    environment:
+      COLLECTOR_OTLP_ENABLED: "true"
+    ports:
+      - "127.0.0.1:16686:16686"
+
+  loki:
+    image: grafana/loki:3.5.0
+    profiles: [observability]
+    command: ["-config.file=/etc/loki/local-config.yaml"]
+
+  alloy:
+    image: grafana/alloy:v1.11.0
+    profiles: [observability]
+    command: ["run", "--storage.path=/var/lib/alloy/data", "/etc/alloy/config.alloy"]
+    volumes:
+      - ./observability/alloy.config:/etc/alloy/config.alloy:ro
+      - service-logs:/logs:ro
+      - alloy-state:/var/lib/alloy/data
+    depends_on:
+      - loki
+
+  grafana:
+    image: grafana/grafana:12.0.2
+    profiles: [observability]
+    ports:
+      - "127.0.0.1:3000:3000"
+    volumes:
+      - ./observability/grafana/provisioning:/etc/grafana/provisioning:ro
+    depends_on:
+      - loki
+      - prometheus
+      - jaeger
+
+volumes:
+  databases:
+  service-logs:
+  alloy-state:

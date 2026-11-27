@@ -1,0 +1,600 @@
+{
+  "info": {
+    "_postman_id": "2d7136b2-444b-4131-a57a-ebddee676f0d",
+    "name": "Spring Boot Microservices Lab",
+    "description": "Start the lab and wait for Ready. Run the Checkout folder in order, then inspect payment and fulfillment. Use the Postman desktop app for these local URLs. The default config port matches the Windows launch command using port 8889. Each new checkout uses stock from the lab database. Replay the same order using the separate Replay request.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "gatewayUrl",
+      "value": "http://127.0.0.1:8080",
+      "type": "string"
+    },
+    {
+      "key": "configUrl",
+      "value": "http://127.0.0.1:8889",
+      "type": "string"
+    },
+    {
+      "key": "eurekaUrl",
+      "value": "http://127.0.0.1:8761",
+      "type": "string"
+    },
+    {
+      "key": "paymentUrl",
+      "value": "http://127.0.0.1:8084",
+      "type": "string"
+    },
+    {
+      "key": "shippingUrl",
+      "value": "http://127.0.0.1:8085",
+      "type": "string"
+    },
+    {
+      "key": "notificationUrl",
+      "value": "http://127.0.0.1:8086",
+      "type": "string"
+    },
+    {
+      "key": "quantity",
+      "value": "2",
+      "type": "string"
+    },
+    {
+      "key": "orderId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "stockBefore",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "declinedOrderId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "declineStockBefore",
+      "value": "",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "Checkout",
+      "description": "Run in order. This creates one confirmed order and tests that replay leaves inventory unchanged.",
+      "item": [
+        {
+          "name": "Gateway health",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{gatewayUrl}}/actuator/health"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test(\"Gateway is UP\", function () {",
+                  "    pm.expect(pm.response.json().status).to.equal(\"UP\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Stock before checkout",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{gatewayUrl}}/stock/BOOK-101"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test(\"Enough stock for this exercise\", function () {",
+                  "    pm.expect(pm.response.json().available).to.be.at.least(Number(pm.collectionVariables.get(\"quantity\")));",
+                  "});",
+                  "if (pm.response.code === 200) pm.collectionVariables.set(\"stockBefore\", pm.response.json().available);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Create order",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{gatewayUrl}}/orders/{{orderId}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"sku\":\"BOOK-101\",\"quantity\":{{quantity}}}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Every send creates a new order UUID. Use Replay order to send the same UUID again."
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set(\"orderId\", pm.variables.replaceIn(\"{{$guid}}\"));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 201\", function () {",
+                  "    pm.response.to.have.status(201);",
+                  "});",
+                  "pm.test(\"Order is CONFIRMED with the expected ID\", function () {",
+                  "    pm.expect(pm.response.json().status).to.equal(\"CONFIRMED\");",
+                  "    pm.expect(pm.response.json().id).to.equal(pm.collectionVariables.get(\"orderId\"));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Get order",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{gatewayUrl}}/orders/{{orderId}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test(\"Order is CONFIRMED with the expected ID\", function () {",
+                  "    pm.expect(pm.response.json().status).to.equal(\"CONFIRMED\");",
+                  "    pm.expect(pm.response.json().id).to.equal(pm.collectionVariables.get(\"orderId\"));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Replay order",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{gatewayUrl}}/orders/{{orderId}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"sku\":\"BOOK-101\",\"quantity\":{{quantity}}}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "description": "Uses the existing UUID with the original body."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test(\"Order is CONFIRMED with the expected ID\", function () {",
+                  "    pm.expect(pm.response.json().status).to.equal(\"CONFIRMED\");",
+                  "    pm.expect(pm.response.json().id).to.equal(pm.collectionVariables.get(\"orderId\"));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Stock after replay",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{gatewayUrl}}/stock/BOOK-101"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test(\"Stock decreased once across both PUTs\", function () {",
+                  "    const before = pm.collectionVariables.get(\"stockBefore\");",
+                  "    pm.expect(before, \"Run the stock-before request first\").to.not.be.oneOf([undefined, \"\"]);",
+                  "    pm.expect(pm.response.json().available).to.equal(Number(before) - Number(pm.collectionVariables.get(\"quantity\")));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Payment and fulfillment",
+      "description": "After checkout, use the same order ID. Give the outbox worker a few seconds for shipment and notification.",
+      "item": [
+        {
+          "name": "Inspect approved payment",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{paymentUrl}}/internal/payments/{{orderId}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test(\"Receipt matches the order\", function () {",
+                  "    pm.expect(pm.response.json().orderId).to.equal(pm.collectionVariables.get(\"orderId\"));",
+                  "    pm.expect(pm.response.json().outcome).to.equal(\"APPROVED\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Inspect shipment",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{shippingUrl}}/internal/shipments/{{orderId}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test(\"Receipt matches the order\", function () {",
+                  "    pm.expect(pm.response.json().orderId).to.equal(pm.collectionVariables.get(\"orderId\"));",
+                  "    pm.expect(pm.response.json().trackingReference).to.be.a(\"string\").and.not.be.empty;",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Inspect notification",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{notificationUrl}}/internal/notifications/{{orderId}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test(\"Receipt matches the order\", function () {",
+                  "    pm.expect(pm.response.json().orderId).to.equal(pm.collectionVariables.get(\"orderId\"));",
+                  "    pm.expect(pm.response.json().createdAt).to.be.a(\"string\").and.not.be.empty;",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Payment decline",
+      "description": "Run in order to verify inventory compensation when payment is explicitly declined.",
+      "item": [
+        {
+          "name": "Stock before decline",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{gatewayUrl}}/stock/BOOK-DECLINE"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test(\"Enough stock for this exercise\", function () {",
+                  "    pm.expect(pm.response.json().available).to.be.at.least(1);",
+                  "});",
+                  "if (pm.response.code === 200) pm.collectionVariables.set(\"declineStockBefore\", pm.response.json().available);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Create declined order",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{gatewayUrl}}/orders/{{declinedOrderId}}",
+            "body": {
+              "mode": "raw",
+              "raw": "{\"sku\":\"BOOK-DECLINE\",\"quantity\":1}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            }
+          },
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.collectionVariables.set(\"declinedOrderId\", pm.variables.replaceIn(\"{{$guid}}\"));"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 201\", function () {",
+                  "    pm.response.to.have.status(201);",
+                  "});",
+                  "pm.test(\"Order is REJECTED with the expected ID\", function () {",
+                  "    pm.expect(pm.response.json().status).to.equal(\"REJECTED\");",
+                  "    pm.expect(pm.response.json().id).to.equal(pm.collectionVariables.get(\"declinedOrderId\"));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Inspect declined payment",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{paymentUrl}}/internal/payments/{{declinedOrderId}}"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test(\"Receipt matches the order\", function () {",
+                  "    pm.expect(pm.response.json().orderId).to.equal(pm.collectionVariables.get(\"declinedOrderId\"));",
+                  "    pm.expect(pm.response.json().outcome).to.equal(\"DECLINED\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Stock after compensation",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{gatewayUrl}}/stock/BOOK-DECLINE"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test(\"Declined payment restored stock\", function () {",
+                  "    const before = pm.collectionVariables.get(\"declineStockBefore\");",
+                  "    pm.expect(before, \"Run the stock-before request first\").to.not.be.oneOf([undefined, \"\"]);",
+                  "    pm.expect(pm.response.json().available).to.equal(Number(before));",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Infrastructure",
+      "description": "Inspect configuration and discovery directly. Change configUrl if the launcher uses a different port.",
+      "item": [
+        {
+          "name": "Get Orders configuration",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{configUrl}}/order-service/default"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test(\"Received Orders configuration\", function () {",
+                  "    pm.expect(pm.response.json().name).to.equal(\"order-service\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "List Eureka apps",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{eurekaUrl}}/eureka/apps"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"HTTP 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test(\"Registry lists Orders\", function () {",
+                  "    const apps = pm.response.json().applications.application;",
+                  "    pm.expect(apps.map(app => app.name)).to.include(\"ORDER-SERVICE\");",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
